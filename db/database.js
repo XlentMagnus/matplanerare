@@ -3,8 +3,24 @@ const { createClient } = require('@libsql/client');
 
 // På Vercel: sätt TURSO_DATABASE_URL + TURSO_AUTH_TOKEN (hostad SQLite via Turso/libSQL).
 // Lokalt: faller tillbaka på en vanlig SQLite-fil i db/.
-const url = process.env.TURSO_DATABASE_URL || `file:${path.join(__dirname, 'matplanerare.sqlite')}`;
-const authToken = process.env.TURSO_AUTH_TOKEN;
+// Vercels Turso-integration kan lägga till prefixade variabler (t.ex. MATPLANERARE_DEV_TURSO_DATABASE_URL)
+// för en andra databas. Finns sådana används de före de vanliga TURSO_* (dev-databasen i Preview).
+function tursoConfig() {
+  const prefixedKey = Object.keys(process.env).find(k => k.endsWith('_TURSO_DATABASE_URL') && process.env[k]);
+  if (prefixedKey) {
+    const prefix = prefixedKey.slice(0, -'TURSO_DATABASE_URL'.length);
+    return { url: process.env[prefixedKey], authToken: process.env[`${prefix}TURSO_AUTH_TOKEN`], source: prefixedKey };
+  }
+  return { url: process.env.TURSO_DATABASE_URL, authToken: process.env.TURSO_AUTH_TOKEN, source: 'TURSO_DATABASE_URL' };
+}
+
+const turso = tursoConfig();
+if (process.env.VERCEL && !turso.url) {
+  throw new Error('TURSO_DATABASE_URL saknas i Vercel-miljön (Settings → Environment Variables)');
+}
+const url = turso.url || `file:${path.join(__dirname, 'matplanerare.sqlite')}`;
+const authToken = turso.authToken;
+if (turso.url) console.log(`Databas: Turso via ${turso.source}`);
 
 const client = createClient({ url, authToken });
 
