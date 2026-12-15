@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Matplanerare</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body { font-family: 'DM Sans', sans-serif; background: #f9f8f5; color: #1a1a1a; min-height: 100vh; }
+    .serif { font-family: 'DM Serif Display', serif; }
+    .sidebar { width: 340px; flex-shrink: 0; }
+    @media (max-width: 900px) { .sidebar { width: 100%; } .layout { flex-direction: column !important; } }
+    .card { background: white; border: 1.5px solid #ebe7e0; border-radius: 14px; }
+    .recipe-chip { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 10px; border: 1.5px solid #ebe7e0; background: white; cursor: pointer; transition: all 0.15s; gap: 8px; }
+    .recipe-chip:hover { border-color: #bbb; background: #fafaf8; }
+    .recipe-chip.selected { border-color: #1a1a1a; background: #fafaf8; }
+    .btn { padding: 10px 20px; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 500; border: none; cursor: pointer; transition: all 0.15s; }
+    .btn-dark { background: #1a1a1a; color: white; }
+    .btn-dark:hover { background: #333; }
+    .btn-dark:disabled { background: #ccc; cursor: not-allowed; }
+    .btn-outline { background: white; border: 1.5px solid #ebe7e0; color: #1a1a1a; }
+    .btn-outline:hover { border-color: #999; }
+    .inp { border: 1.5px solid #ebe7e0; border-radius: 8px; padding: 9px 13px; font-family: 'DM Sans', sans-serif; font-size: 14px; width: 100%; outline: none; background: white; transition: border-color 0.15s; }
+    .inp:focus { border-color: #1a1a1a; }
+    .tag { display: inline-flex; align-items: center; gap: 5px; background: #f0ede8; border-radius: 99px; padding: 3px 10px; font-size: 12px; font-weight: 500; }
+    .tag-remove { background: none; border: none; cursor: pointer; color: #999; font-size: 14px; line-height: 1; padding: 0; }
+    .tag-remove:hover { color: #333; }
+    .waste-alert { background: #fffbeb; border: 1.5px solid #fbbf24; border-radius: 14px; }
+    .no-waste { background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 14px; }
+    .suggestion-card { border: 1.5px solid #fbbf24; border-radius: 10px; padding: 12px 14px; background: white; cursor: pointer; transition: all 0.15s; }
+    .suggestion-card:hover { border-color: #f59e0b; background: #fffdf5; }
+    .shop-item { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #f0ede8; font-size: 14px; }
+    .shop-item:last-child { border-bottom: none; }
+    .shop-leftover { font-size: 11px; color: #f59e0b; font-weight: 500; margin-top: 1px; }
+    .label { font-size: 11px; font-weight: 500; letter-spacing: 0.07em; text-transform: uppercase; color: #999; }
+    .tab { padding: 7px 16px; border-radius: 7px; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; color: #888; border: none; background: none; }
+    .tab.active { background: #1a1a1a; color: white; }
+    .spin { width: 18px; height: 18px; border: 2px solid #e8e4dd; border-top-color: #1a1a1a; border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .fade { animation: fade 0.3s ease; }
+    @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; } }
+    .plan-item { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; border-radius: 8px; background: #f9f8f5; margin-bottom: 6px; font-size: 14px; }
+    .scroll-area { max-height: 420px; overflow-y: auto; }
+    .scroll-area::-webkit-scrollbar { width: 4px; }
+    .scroll-area::-webkit-scrollbar-thumb { background: #ddd; border-radius: 99px; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.25); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .modal { background: white; border-radius: 16px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.15); }
+    .ignore-chip { font-size: 12px; font-weight: 500; padding: 4px 11px; border-radius: 99px; cursor: pointer; border: 1.5px solid #ddd; background: white; color: #888; transition: all 0.15s; font-family: inherit; }
+    .ignore-chip.on { border-color: #1a1a1a; background: #1a1a1a; color: white; }
+    .ignore-chip:hover:not(.on) { border-color: #aaa; color: #444; }
+    #loginScreen { position: fixed; inset: 0; background: #f9f8f5; z-index: 100; display: none; align-items: center; justify-content: center; padding: 16px; }
+    #loginScreen.show { display: flex; }
+  </style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <form class="card" style="padding:32px;width:100%;max-width:360px;" onsubmit="doLogin(event)">
+    <p class="serif" style="font-size:26px;margin-bottom:4px;">Matplanerare</p>
+    <p style="font-size:13px;color:#999;margin-bottom:24px;">Logga in för att fortsätta</p>
+    <p class="label" style="margin-bottom:6px;">Användarnamn</p>
+    <input class="inp" id="loginUser" autocomplete="username" style="margin-bottom:14px;" required />
+    <p class="label" style="margin-bottom:6px;">Lösenord</p>
+    <input class="inp" id="loginPass" type="password" autocomplete="current-password" style="margin-bottom:18px;" required />
+    <p id="loginError" style="color:#dc2626;font-size:13px;margin-bottom:12px;display:none;"></p>
+    <button class="btn btn-dark" id="loginBtn" type="submit" style="width:100%;">Logga in</button>
+  </form>
+</div>
+
+<header style="background:white;border-bottom:1.5px solid #ebe7e0;position:sticky;top:0;z-index:40;">
+  <div style="max-width:1100px;margin:0 auto;padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;">
+    <div>
+      <span class="serif" style="font-size:20px;">Matplanerare</span>
+      <span style="font-size:12px;color:#999;margin-left:10px;">Planera smart · Minska svinn</span>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn btn-outline" style="font-size:13px;padding:7px 14px;" onclick="openHistory()">Historik</button>
+      <button class="btn btn-outline" style="font-size:13px;padding:7px 14px;" onclick="openAddRecipe()">+ Lägg till recept</button>
+      <button class="btn btn-outline" style="font-size:13px;padding:7px 14px;" onclick="doLogout()" id="logoutBtn" title="Logga ut">Logga ut</button>
+    </div>
+  </div>
+</header>
+
+<main style="max-width:1100px;margin:0 auto;padding:24px;display:flex;gap:24px;" class="layout">
+
+  <!-- LEFT: Recipe search -->
+  <div style="flex:1;min-width:0;">
+    <div class="card" style="padding:20px;margin-bottom:20px;">
+      <p class="label" style="margin-bottom:10px;">Sök recept</p>
+      <input class="inp" id="searchInput" placeholder="t.ex. pasta, kyckling, soppa..." oninput="searchRecipes()" />
+    </div>
+    <div id="recipeList" class="scroll-area" style="display:grid;gap:8px;"></div>
+    <div id="recipeLoading" style="text-align:center;padding:40px;display:none;">
+      <div class="spin" style="margin:0 auto;"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Plan + analysis -->
+  <div class="sidebar">
+
+    <!-- Settings -->
+    <div class="card" style="padding:16px;margin-bottom:16px;">
+      <div style="display:flex;gap:12px;margin-bottom:12px;">
+        <div style="flex:1;">
+          <p class="label" style="margin-bottom:6px;">Portioner</p>
+          <input type="number" class="inp" id="persons" value="4" min="1" max="20" style="text-align:center;" onchange="triggerAnalysis()" />
+        </div>
+        <div style="flex:1;">
+          <p class="label" style="margin-bottom:6px;">Har hemma</p>
+          <div style="position:relative;">
+            <input class="inp" id="pantryInput" placeholder="t.ex. lök..." onkeydown="if(event.key==='Enter')addPantry()" style="padding-right:36px;"/>
+            <button onclick="addPantry()" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:#888;font-size:18px;">+</button>
+          </div>
+        </div>
+      </div>
+      <div id="pantryTags" style="display:flex;flex-wrap:wrap;gap:6px;min-height:0;"></div>
+
+      <!-- Ignore waste section -->
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid #f0ede8;">
+        <p class="label" style="margin-bottom:7px;">Ignorera svinn på</p>
+        <p style="font-size:11px;color:#bbb;margin-bottom:8px;">Klicka på basvaror du alltid har hemma — inga svinnalerter visas för dem.</p>
+        <div id="ignoreChips" style="display:flex;flex-wrap:wrap;gap:5px;"></div>
+      </div>
+
+      <!-- Extra items (not tied to a recipe) -->
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid #f0ede8;">
+        <p class="label" style="margin-bottom:7px;">Övriga varor</p>
+        <p style="font-size:11px;color:#bbb;margin-bottom:8px;">Saker som inte hör till någon maträtt, t.ex. tvättmedel eller diskmaskinstabletter. Hamnar under "Övrigt" i listan.</p>
+        <div style="position:relative;margin-bottom:8px;">
+          <input class="inp" id="extraItemInput" placeholder="t.ex. tvättmedel..." onkeydown="if(event.key==='Enter')addExtraItem()" style="padding-right:36px;"/>
+          <button onclick="addExtraItem()" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:#888;font-size:18px;">+</button>
+        </div>
+        <div id="extraItemTags" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+      </div>
+    </div>
+
+    <!-- My plan -->
+    <div class="card" style="padding:16px;margin-bottom:16px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <p class="label">Min vecka</p>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button onclick="clearPlan()" id="clearPlanBtn" style="font-size:12px;color:#888;background:none;border:none;cursor:pointer;display:none;">Rensa allt</button>
+          <span id="planCount" style="font-size:12px;color:#999;">0 rätter</span>
+        </div>
+      </div>
+      <div id="planList" style="min-height:40px;">
+        <p style="font-size:13px;color:#bbb;text-align:center;padding:16px 0;">Välj recept från listan →</p>
+      </div>
+      <button class="btn btn-dark" style="width:100%;margin-top:12px;" id="analyzeBtn" onclick="analyze()" disabled>
+        Analysera svinn
+      </button>
+    </div>
+
+    <!-- Analysis result -->
+    <div id="analysisSection" style="display:none;" class="fade">
+      <div id="wasteBox" style="padding:16px;margin-bottom:16px;"></div>
+      <div id="suggestionsBox" style="margin-bottom:16px;display:none;"></div>
+      <div class="card" style="padding:16px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+          <p class="label">Inköpslista</p>
+          <div style="display:flex;gap:14px;">
+            <button onclick="toggleShoppingView()" style="font-size:12px;color:#888;background:none;border:none;cursor:pointer;" id="summarizeBtn">Summera dubbletter</button>
+            <button onclick="copyList()" style="font-size:12px;color:#888;background:none;border:none;cursor:pointer;" id="copyBtn">Kopiera</button>
+            <button onclick="exportShoppingList()" style="font-size:12px;color:#888;background:none;border:none;cursor:pointer;" id="exportBtn">Exportera fil</button>
+          </div>
+        </div>
+        <div id="shoppingList"></div>
+        <button class="btn btn-outline" style="width:100%;margin-top:14px;" onclick="saveShoppingHistory()" id="saveHistoryBtn">Spara inhandling</button>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- Add Recipe Modal -->
+<div id="addRecipeModal" class="modal-bg" style="display:none;" onclick="if(event.target===this)closeAddRecipe()">
+  <div class="modal">
+    <div style="padding:16px 24px;border-bottom:1.5px solid #ebe7e0;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:white;z-index:1;">
+      <h2 class="serif" style="font-size:20px;">Nytt recept</h2>
+      <button onclick="closeAddRecipe()" style="background:none;border:none;cursor:pointer;font-size:22px;color:#999;line-height:1;">×</button>
+    </div>
+    <div style="display:flex;gap:4px;padding:12px 24px;border-bottom:1.5px solid #ebe7e0;">
+      <button class="tab active" id="tabManual" onclick="switchTab('manual')">Manuellt</button>
+      <button class="tab" id="tabImport" onclick="switchTab('import')">Importera text</button>
+    </div>
+
+    <!-- Manual tab -->
+    <div id="panelManual" style="padding:20px 24px;">
+      <div style="margin-bottom:14px;">
+        <p class="label" style="margin-bottom:6px;">Namn *</p>
+        <input class="inp" id="newName" placeholder="t.ex. Pasta Carbonara"/>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+        <div>
+          <p class="label" style="margin-bottom:6px;">Portioner</p>
+          <input type="number" class="inp" id="newServings" value="4" min="1"/>
+        </div>
+        <div>
+          <p class="label" style="margin-bottom:6px;">Beskrivning</p>
+          <input class="inp" id="newDesc" placeholder="Kort beskrivning"/>
+        </div>
+      </div>
+      <p class="label" style="margin-bottom:8px;">Ingredienser *</p>
+      <div id="newIngredients" style="margin-bottom:10px;display:flex;flex-direction:column;gap:6px;"></div>
+      <div style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:6px;margin-bottom:16px;">
+        <input class="inp" id="ingName" placeholder="Ingrediens"/>
+        <input type="number" class="inp" id="ingAmount" placeholder="Mängd" min="0" step="0.1"/>
+        <select class="inp" id="ingUnit" style="cursor:pointer;">
+          <option>st</option><option>g</option><option>dl</option><option>msk</option>
+          <option>tsk</option><option>kg</option><option>l</option><option>knippe</option><option>klyfta</option>
+        </select>
+        <button class="btn btn-dark" onclick="addIngredientRow()" style="padding:9px 14px;">+</button>
+      </div>
+      <button class="btn btn-dark" style="width:100%;" onclick="saveRecipe()">Spara recept</button>
+    </div>
+
+    <!-- Import tab -->
+    <div id="panelImport" style="padding:20px 24px;display:none;">
+      <div style="margin-bottom:14px;">
+        <p class="label" style="margin-bottom:6px;">Receptnamn *</p>
+        <input class="inp" id="importName" placeholder="t.ex. Korvstroganoff"/>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+        <div>
+          <p class="label" style="margin-bottom:6px;">Portioner</p>
+          <input type="number" class="inp" id="importServings" value="4" min="1"/>
+        </div>
+        <div>
+          <p class="label" style="margin-bottom:6px;">Beskrivning</p>
+          <input class="inp" id="importDesc" placeholder="Kort beskrivning"/>
+        </div>
+      </div>
+      <p class="label" style="margin-bottom:6px;">Klistra in ingredienslista *</p>
+      <p style="font-size:12px;color:#999;margin-bottom:8px;">En ingrediens per rad, t.ex. från ICA, Arla, Coop eller ett recept.</p>
+      <textarea class="inp" id="importText" rows="8" placeholder="4 port ris&#10;550 g falukorv&#10;1 gul lök&#10;3 msk tomatpuré&#10;2 1/2 dl matlagningsgrädde&#10;peppar&#10;salt" style="resize:vertical;line-height:1.5;" oninput="debounceParsePreview()"></textarea>
+      <div id="parsePreview" style="margin-top:14px;display:none;">
+        <p class="label" style="margin-bottom:8px;">Tolkad lista — kontrollera och justera</p>
+        <div id="parsedRows" style="display:flex;flex-direction:column;gap:5px;margin-bottom:10px;"></div>
+        <div id="skippedInfo" style="font-size:12px;color:#999;margin-bottom:12px;"></div>
+      </div>
+      <button class="btn btn-dark" style="width:100%;margin-top:4px;" onclick="saveImportedRecipe()">Spara recept</button>
+    </div>
+  </div>
+</div>
+
+<!-- View/Edit Recipe Modal -->
+<div id="viewRecipeModal" class="modal-bg" style="display:none;" onclick="if(event.target===this)closeViewRecipe()">
+  <div class="modal">
+    <div style="padding:16px 24px;border-bottom:1.5px solid #ebe7e0;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:white;z-index:1;">
+      <h2 class="serif" style="font-size:20px;">Redigera recept</h2>
+      <button onclick="closeViewRecipe()" style="background:none;border:none;cursor:pointer;font-size:22px;color:#999;line-height:1;">×</button>
+    </div>
+    <div style="padding:20px 24px;">
+      <div style="margin-bottom:14px;">
+        <p class="label" style="margin-bottom:6px;">Namn *</p>
+        <input class="inp" id="editName" placeholder="t.ex. Pasta Carbonara"/>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+        <div>
+          <p class="label" style="margin-bottom:6px;">Portioner</p>
+          <input type="number" class="inp" id="editServings" value="4" min="1"/>
+        </div>
+        <div>
+          <p class="label" style="margin-bottom:6px;">Beskrivning</p>
+          <input class="inp" id="editDesc" placeholder="Kort beskrivning"/>
+        </div>
+      </div>
+      <p class="label" style="margin-bottom:8px;">Ingredienser *</p>
+      <div id="editIngredients" style="margin-bottom:10px;display:flex;flex-direction:column;gap:6px;"></div>
+      <div style="display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:6px;margin-bottom:16px;">
+        <input class="inp" id="editIngName" placeholder="Ingrediens"/>
+        <input type="number" class="inp" id="editIngAmount" placeholder="Mängd" min="0" step="0.1"/>
+        <select class="inp" id="editIngUnit" style="cursor:pointer;">
+          <option>st</option><option>g</option><option>dl</option><option>msk</option>
+          <option>tsk</option><option>kg</option><option>l</option><option>knippe</option><option>klyfta</option>
+        </select>
+        <button class="btn btn-dark" onclick="addEditIngredientRow()" style="padding:9px 14px;">+</button>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-outline" style="flex-shrink:0;color:#b91c1c;border-color:#f3d0d0;" onclick="deleteRecipe()">Ta bort recept</button>
+        <button class="btn btn-dark" style="flex:1;" onclick="saveEditRecipe()">Spara ändringar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- History Modal -->
+<div id="historyModal" class="modal-bg" style="display:none;" onclick="if(event.target===this)closeHistory()">
+  <div class="modal">
+    <div style="padding:16px 24px;border-bottom:1.5px solid #ebe7e0;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:white;z-index:1;">
+      <h2 class="serif" style="font-size:20px;" id="historyTitle">Inhandlingshistorik</h2>
+      <button onclick="closeHistory()" style="background:none;border:none;cursor:pointer;font-size:22px;color:#999;line-height:1;">×</button>
+    </div>
+    <div style="padding:20px 24px;" id="historyBody"></div>
+  </div>
+</div>
+
+<script>
+  // ── Inloggning ────────────────────────────────────────
+  // Alla API-anrop som svarar 401 visar inloggningsskärmen.
+  const _fetch = window.fetch.bind(window);
+  window.fetch = async (...args) => {
+    const res = await _fetch(...args);
+    const url = String(args[0]);
+    if (res.status === 401 && url.startsWith('/api/') && !url.startsWith('/api/login')) showLogin();
+    return res;
+  };
+
+  function showLogin() {
+    document.getElementById('loginScreen').classList.add('show');
+    setTimeout(() => document.getElementById('loginUser').focus(), 0);
+  }
+
+  async function doLogin(e) {
+    e.preventDefault();
+    const btn = document.getElementById('loginBtn');
+    const err = document.getElementById('loginError');
+    btn.disabled = true; err.style.display = 'none';
+    try {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: document.getElementById('loginUser').value.trim(),
+          password: document.getElementById('loginPass').value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) { err.textContent = data.error || 'Inloggningen misslyckades'; err.style.display = 'block'; return; }
+      document.getElementById('loginScreen').classList.remove('show');
+      document.getElementById('loginPass').value = '';
+      document.getElementById('logoutBtn').title = `Inloggad som ${data.username}`;
+      init();
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  async function doLogout() {
+    await fetch('/api/logout', { method: 'POST' });
+    location.reload();
+  }
+
+  async function boot() {
+    const res = await fetch('/api/me');
+    if (!res.ok) return; // inloggningsskärmen visas av fetch-wrappern
+    const me = await res.json();
+    document.getElementById('logoutBtn').title = `Inloggad som ${me.username}`;
+    init();
+  }
+
+  const state = {
+    recipes: [],
+    plan: [],
+    pantry: [],
+    analysis: null,
+    extraItems: [],
+    shoppingView: 'meal'
+  };
+
+  // ── Ignorera svinn-basvaror ───────────────────────────
+  const IGNORE_DEFAULTS = [
+    'Ris','Pasta','Potatis','Mjöl','Socker','Olivolja','Smör',
+    'Ägg','Mjölk','Kycklingbuljong','Curry','Tomatpuré',
+    'Krossade tomater','Vitlök','Parmesanost'
+  ];
+  const ignoreWaste = new Set();
+
+  function renderIgnoreChips() {
+    document.getElementById('ignoreChips').innerHTML = IGNORE_DEFAULTS.map(item => {
+      const on = ignoreWaste.has(item);
+      return `<button class="ignore-chip ${on ? 'on' : ''}" onclick="toggleIgnore('${item}')">${on ? '✓ ' : ''}${item}</button>`;
+    }).join('');
+  }
+
+  function toggleIgnore(item) {
+    if (ignoreWaste.has(item)) ignoreWaste.delete(item);
+    else ignoreWaste.add(item);
+    renderIgnoreChips();
+    if (state.analysis) triggerAnalysis();
+  }
+
+  // ── Init ──────────────────────────────────────────────
+  let searchTimer;
+
+  async function init() {
+    document.getElementById('recipeLoading').style.display = 'block';
+    await loadRecipes('');
+    document.getElementById('recipeLoading').style.display = 'none';
+    renderIgnoreChips();
+    renderExtraItems();
+  }
+
+  async function loadRecipes(q) {
+    const res = await fetch(`/api/recipes?q=${encodeURIComponent(q)}`);
+    if (!res.ok) return;
+    state.recipes = await res.json();
+    renderRecipes();
+  }
+
+  function searchRecipes() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => loadRecipes(document.getElementById('searchInput').value.trim()), 200);
+  }
+
+  // ── Recipes ───────────────────────────────────────────
+  function renderRecipes() {
+    const container = document.getElementById('recipeList');
+    if (!state.recipes.length) {
+      container.innerHTML = '<p style="text-align:center;color:#bbb;padding:32px;font-size:14px;">Inga recept hittades</p>';
+      return;
+    }
+    container.innerHTML = state.recipes.map(r => {
+      const inPlan = state.plan.some(p => p.id === r.id);
+      return `<div class="recipe-chip ${inPlan ? 'selected' : ''}" onclick="toggleRecipe(${r.id})">
+        <div>
+          <div style="font-weight:500;font-size:14px;">${r.name}</div>
+          <div style="font-size:12px;color:#999;margin-top:1px;">${r.description || ''} · ${r.servings} port.</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
+          <button onclick="event.stopPropagation();openViewRecipe(${r.id})" title="Visa/redigera" style="background:none;border:none;cursor:pointer;color:#bbb;font-size:11px;font-weight:600;letter-spacing:0.04em;padding:2px;text-decoration:underline;">Ändra</button>
+          <div style="font-size:18px;">${inPlan ? '✓' : '+'}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function toggleRecipe(id) {
+    const recipe = state.recipes.find(r => r.id === id);
+    if (!recipe) return;
+    const idx = state.plan.findIndex(p => p.id === id);
+    if (idx >= 0) state.plan.splice(idx, 1);
+    else state.plan.push({ id: recipe.id, name: recipe.name });
+    renderRecipes();
+    renderPlan();
+    document.getElementById('analysisSection').style.display = 'none';
+    state.analysis = null;
+  }
+
+  // ── Plan ──────────────────────────────────────────────
+  function renderPlan() {
+    const list = document.getElementById('planList');
+    const btn = document.getElementById('analyzeBtn');
+    const clearBtn = document.getElementById('clearPlanBtn');
+    document.getElementById('planCount').textContent = `${state.plan.length} rätt${state.plan.length !== 1 ? 'er' : ''}`;
+    clearBtn.style.display = state.plan.length ? 'inline' : 'none';
+    if (!state.plan.length) {
+      list.innerHTML = '<p style="font-size:13px;color:#bbb;text-align:center;padding:16px 0;">Välj recept från listan →</p>';
+      btn.disabled = true;
+      return;
+    }
+    btn.disabled = false;
+    list.innerHTML = state.plan.map(p => `
+      <div class="plan-item">
+        <span style="font-weight:500;">${p.name}</span>
+        <button onclick="toggleRecipe(${p.id})" style="background:none;border:none;cursor:pointer;color:#ccc;font-size:18px;line-height:1;padding:0;">×</button>
+      </div>`).join('');
+  }
+
+  function clearPlan() {
+    if (!state.plan.length) return;
+    if (!confirm('Vill du ta bort alla maträtter från listan?')) return;
+    state.plan = [];
+    renderPlan();
+    renderRecipes();
+    state.analysis = null;
+    document.getElementById('analysisSection').style.display = 'none';
+  }
+
+  // ── Pantry ────────────────────────────────────────────
+  function addPantry() {
+    const input = document.getElementById('pantryInput');
+    const val = input.value.trim();
+    if (!val || state.pantry.includes(val)) { input.value = ''; return; }
+    state.pantry.push(val);
+    input.value = '';
+    renderPantry();
+    if (state.analysis) triggerAnalysis();
+  }
+
+  function removePantry(name) {
+    state.pantry = state.pantry.filter(p => p !== name);
+    renderPantry();
+    if (state.analysis) triggerAnalysis();
+  }
+
+  function renderPantry() {
+    document.getElementById('pantryTags').innerHTML = state.pantry.map(p =>
+      `<span class="tag">${p}<button class="tag-remove" onclick="removePantry('${p.replace(/'/g,"\\'")}')">×</button></span>`
+    ).join('');
+  }
+
+  // ── Extra items (Övrigt) ──────────────────────────────
+  function addExtraItem() {
+    const input = document.getElementById('extraItemInput');
+    const val = input.value.trim();
+    if (!val || state.extraItems.includes(val)) { input.value = ''; return; }
+    state.extraItems.push(val);
+    input.value = '';
+    renderExtraItems();
+    if (state.analysis) renderAnalysis();
+  }
+
+  function removeExtraItem(name) {
+    state.extraItems = state.extraItems.filter(i => i !== name);
+    renderExtraItems();
+    if (state.analysis) renderAnalysis();
+  }
+
+  function renderExtraItems() {
+    document.getElementById('extraItemTags').innerHTML = state.extraItems.map(i =>
+      `<span class="tag">${i}<button class="tag-remove" onclick="removeExtraItem('${i.replace(/'/g,"\\'")}')">×</button></span>`
+    ).join('');
+  }
+
+  // ── Analyze ───────────────────────────────────────────
+  let analysisTimer;
+
+  function triggerAnalysis() {
+    clearTimeout(analysisTimer);
+    if (!state.plan.length) return;
+    analysisTimer = setTimeout(analyze, 300);
+  }
+
+  async function analyze() {
+    if (!state.plan.length) return;
+    const btn = document.getElementById('analyzeBtn');
+    btn.innerHTML = '<span class="spin"></span>';
+    btn.disabled = true;
+
+    const persons = parseInt(document.getElementById('persons').value) || 4;
+    // Merge pantry + ignored items into one list for backend
+    const combinedPantry = [...state.pantry, ...ignoreWaste];
+
+    const res = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipeIds: state.plan.map(p => p.id), persons, pantry: combinedPantry })
+    });
+    state.analysis = await res.json();
+    btn.innerHTML = 'Analysera svinn';
+    btn.disabled = false;
+    renderAnalysis();
+  }
+
+  function renderAnalysis() {
+    const a = state.analysis;
+    if (!a) return;
+    const section = document.getElementById('analysisSection');
+    section.style.display = 'block';
+    section.classList.remove('fade');
+    void section.offsetWidth;
+    section.classList.add('fade');
+
+    const wasteBox = document.getElementById('wasteBox');
+    if (!a.hasWaste) {
+      wasteBox.className = 'no-waste';
+      wasteBox.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div>
+            <div style="font-weight:600;font-size:14px;color:#16a34a;">Ingen matsvinn!</div>
+            <div style="font-size:13px;color:#15803d;margin-top:2px;">Din planering är perfekt — du använder upp allt du köper.</div>
+          </div>
+        </div>`;
+    } else {
+      const leftoverItems = a.leftovers.map(l =>
+        `<span style="font-weight:500;">${l.name}</span> (${l.leftover} ${l.unit} över)`
+      ).join(', ');
+      wasteBox.className = 'waste-alert';
+      wasteBox.innerHTML = `
+        <div>
+          <div style="font-weight:600;font-size:14px;color:#92400e;margin-bottom:4px;">Du kommer ha rester av:</div>
+          <div style="font-size:13px;color:#78350f;line-height:1.5;">${leftoverItems}</div>
+        </div>`;
+    }
+
+    const sugBox = document.getElementById('suggestionsBox');
+    if (a.suggestions && a.suggestions.length > 0) {
+      sugBox.style.display = 'block';
+      sugBox.innerHTML = `
+        <p class="label" style="margin-bottom:8px;">Lägg till dessa för att minska svinn:</p>
+        ${a.suggestions.map(s => `
+          <div class="suggestion-card" onclick="addSuggestion(${s.recipe.id},'${s.recipe.name.replace(/'/g,"\\'")}')">
+            <div style="font-weight:500;font-size:14px;margin-bottom:3px;">+ ${s.recipe.name}</div>
+            <div style="font-size:12px;color:#92400e;">
+              Använder upp: ${s.usesUp.map(u => `${u.name} (${u.leftover} ${u.unit})`).join(', ')}
+            </div>
+          </div>`).join('<div style="height:6px;"></div>')}`;
+    } else {
+      sugBox.style.display = 'none';
+    }
+
+    renderShoppingList();
+  }
+
+  // ── Categorized shopping list (by meal) ───────────────
+  function buildCategorizedList() {
+    const a = state.analysis;
+    if (!a) return { meals: [], other: [] };
+    const persons = parseInt(document.getElementById('persons').value) || 4;
+    const scale = persons / 4;
+    const shoppingMap = new Map(a.shoppingList.map(i => [i.name, i]));
+    const assigned = new Set();
+
+    const meals = state.plan.map(p => {
+      const recipe = state.recipes.find(r => r.id === p.id);
+      const items = (recipe?.ingredients || [])
+        .filter(ing => shoppingMap.has(ing.name))
+        .map(ing => {
+          assigned.add(ing.name);
+          const shopItem = shoppingMap.get(ing.name);
+          return { name: ing.name, amount: ing.amount * scale, unit: ing.unit, leftoverPct: shopItem.leftoverPct };
+        });
+      return { recipeId: p.id, recipeName: p.name, items };
+    }).filter(m => m.items.length > 0);
+
+    const other = a.shoppingList
+      .filter(i => !assigned.has(i.name))
+      .map(i => ({ name: i.name, amount: i.amount, unit: i.unit, leftoverPct: i.leftoverPct }));
+
+    return { meals, other };
+  }
+
+  function shopItemHtml(item) {
+    const hasWaste = item.leftoverPct > 0.15;
+    return `<div class="shop-item">
+      <input type="checkbox" style="width:15px;height:15px;flex-shrink:0;cursor:pointer;"/>
+      <div style="flex:1;">
+        <div>${item.name}</div>
+        ${hasWaste ? `<div class="shop-leftover">Blir över</div>` : ''}
+      </div>
+      <div style="text-align:right;font-size:13px;color:#555;">
+        ${item.amount != null ? formatAmount(item.amount, item.unit) : ''}
+      </div>
+    </div>`;
+  }
+
+  function renderShoppingList() {
+    if (state.shoppingView === 'summary') renderSummaryList();
+    else renderShoppingListByMeal();
+  }
+
+  function renderShoppingListByMeal() {
+    const { meals, other } = buildCategorizedList();
+    const otherAll = [...other, ...state.extraItems.map(name => ({ name, amount: null, unit: '', leftoverPct: 0 }))];
+    let html = meals.map(m => `
+      <div style="margin-bottom:14px;">
+        <p style="font-size:12px;font-weight:600;color:#555;margin-bottom:6px;">${m.recipeName}</p>
+        ${m.items.map(shopItemHtml).join('')}
+      </div>`).join('');
+    if (otherAll.length) {
+      html += `<div style="margin-bottom:4px;">
+        <p style="font-size:12px;font-weight:600;color:#555;margin-bottom:6px;">Övrigt</p>
+        ${otherAll.map(shopItemHtml).join('')}
+      </div>`;
+    }
+    document.getElementById('shoppingList').innerHTML = html || '<p style="font-size:13px;color:#bbb;">Inga varor</p>';
+  }
+
+  function renderSummaryList() {
+    const a = state.analysis;
+    let html = `<div style="margin-bottom:4px;">${a.shoppingList.map(shopItemHtml).join('')}</div>`;
+    if (state.extraItems.length) {
+      html += `<div style="margin-top:14px;">
+        <p style="font-size:12px;font-weight:600;color:#555;margin-bottom:6px;">Övrigt</p>
+        ${state.extraItems.map(name => shopItemHtml({ name, amount: null, unit: '', leftoverPct: 0 })).join('')}
+      </div>`;
+    }
+    document.getElementById('shoppingList').innerHTML = html || '<p style="font-size:13px;color:#bbb;">Inga varor</p>';
+  }
+
+  function toggleShoppingView() {
+    state.shoppingView = state.shoppingView === 'summary' ? 'meal' : 'summary';
+    document.getElementById('summarizeBtn').textContent = state.shoppingView === 'summary' ? 'Visa per måltid' : 'Summera dubbletter';
+    renderShoppingList();
+  }
+
+  function getWeekNumber(d) {
+    d = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+  }
+
+  async function saveShoppingHistory() {
+    if (!state.analysis) return;
+    const suggested = `Vecka ${getWeekNumber(new Date())}`;
+    const label = prompt('Namn på inhandlingen:', suggested);
+    if (label === null) return;
+    const { meals, other } = buildCategorizedList();
+    const persons = parseInt(document.getElementById('persons').value) || 4;
+    const btn = document.getElementById('saveHistoryBtn');
+    btn.disabled = true;
+    const res = await fetch('/api/shopping-history', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ persons, meals, other, extraItems: state.extraItems, label: label.trim() || suggested })
+    });
+    btn.disabled = false;
+    if (res.ok) {
+      btn.textContent = '✓ Sparad!';
+      setTimeout(() => btn.textContent = 'Spara inhandling', 2000);
+    } else {
+      alert('Något gick fel — försök igen');
+    }
+  }
+
+  function addSuggestion(id, name) {
+    if (!state.plan.some(p => p.id === id)) {
+      state.plan.push({ id, name });
+      renderPlan();
+      renderRecipes();
+    }
+    analyze();
+  }
+
+  function formatAmount(amount, unit) {
+    const v = Math.ceil(amount * 10) / 10;
+    return `${v % 1 === 0 ? v : v.toFixed(1)} ${unit}`;
+  }
+
+  function copyList() {
+    if (!state.analysis?.shoppingList) return;
+    const text = state.analysis.shoppingList.map(i => `${i.name}: ${formatAmount(i.amount, i.unit)}`).join('\n');
+    navigator.clipboard.writeText(text);
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ Kopierad!';
+    setTimeout(() => btn.textContent = 'Kopiera', 2000);
+  }
+
+  function exportShoppingList() {
+    if (!state.analysis) return;
+    let lines = [];
+
+    if (state.shoppingView === 'summary') {
+      lines = state.analysis.shoppingList.map(i => `- ${i.name}: ${formatAmount(i.amount, i.unit)}`);
+    } else {
+      const { meals, other } = buildCategorizedList();
+      meals.forEach(m => {
+        lines.push(m.recipeName);
+        m.items.forEach(item => lines.push(`- ${item.name}: ${formatAmount(item.amount, item.unit)}`));
+        lines.push('');
+      });
+      const otherAll = [...other, ...state.extraItems.map(name => ({ name, amount: null, unit: '' }))];
+      if (otherAll.length) {
+        lines.push('Övrigt');
+        otherAll.forEach(item => lines.push(`- ${item.name}${item.amount != null ? ': ' + formatAmount(item.amount, item.unit) : ''}`));
+      }
+    }
+
+    const text = lines.join('\n').trim();
+    const suggested = `Inköpslista vecka ${getWeekNumber(new Date())}`;
+    const filename = (prompt('Filnamn:', suggested) || suggested).trim() + '.txt';
+
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  // ── Tab switching ─────────────────────────────────────
+  function switchTab(tab) {
+    document.getElementById('panelManual').style.display = tab === 'manual' ? 'block' : 'none';
+    document.getElementById('panelImport').style.display = tab === 'import' ? 'block' : 'none';
+    document.getElementById('tabManual').className = 'tab' + (tab === 'manual' ? ' active' : '');
+    document.getElementById('tabImport').className = 'tab' + (tab === 'import' ? ' active' : '');
+  }
+
+  // ── Import / parse ────────────────────────────────────
+  let parsedIngredients = [];
+  let parseTimer;
+
+  function debounceParsePreview() {
+    clearTimeout(parseTimer);
+    parseTimer = setTimeout(parsePreview, 350);
+  }
+
+  async function parsePreview() {
+    const text = document.getElementById('importText').value.trim();
+    if (!text) { document.getElementById('parsePreview').style.display = 'none'; return; }
+    const res = await fetch('/api/parse-ingredients', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    });
+    const data = await res.json();
+    parsedIngredients = data.parsed;
+    renderParsedRows(data.skipped);
+  }
+
+  const UNITS_LIST = ['st','g','dl','msk','tsk','kg','l','knippe','klyfta','port','förp','skiva'];
+
+  function renderParsedRows(skipped) {
+    const preview = document.getElementById('parsePreview');
+    const container = document.getElementById('parsedRows');
+    if (!parsedIngredients.length) { preview.style.display = 'none'; return; }
+    preview.style.display = 'block';
+    container.innerHTML = parsedIngredients.map((ing, i) => `
+      <div style="display:grid;grid-template-columns:2fr 80px 80px 28px;gap:5px;align-items:center;">
+        <input class="inp" style="font-size:13px;padding:6px 10px;" value="${ing.name}"
+          oninput="parsedIngredients[${i}].name=this.value" />
+        <input type="number" class="inp" style="font-size:13px;padding:6px 8px;text-align:center;" value="${ing.amount}"
+          oninput="parsedIngredients[${i}].amount=parseFloat(this.value)||0" step="0.1" min="0"/>
+        <select class="inp" style="font-size:13px;padding:6px 6px;cursor:pointer;"
+          onchange="parsedIngredients[${i}].unit=this.value">
+          ${UNITS_LIST.map(u => `<option ${u===ing.unit?'selected':''}>${u}</option>`).join('')}
+        </select>
+        <button onclick="removeParsedRow(${i})" style="background:none;border:none;cursor:pointer;color:#ccc;font-size:17px;padding:0;line-height:1;">×</button>
+      </div>`).join('');
+    document.getElementById('skippedInfo').textContent = (skipped && skipped.length)
+      ? 'Hoppade över: ' + skipped.join(', ') + ' (salt, peppar etc.)'
+      : '';
+  }
+
+  function removeParsedRow(i) {
+    parsedIngredients.splice(i, 1);
+    renderParsedRows([]);
+  }
+
+  async function saveImportedRecipe() {
+    const name = document.getElementById('importName').value.trim();
+    if (!name) { alert('Ange ett receptnamn'); return; }
+    if (!parsedIngredients.length) { alert('Klistra in ingredienser och vänta på förhandsgranskning'); return; }
+    const res = await fetch('/api/recipes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        servings: parseInt(document.getElementById('importServings').value) || 4,
+        description: document.getElementById('importDesc').value.trim(),
+        ingredients: parsedIngredients
+      })
+    });
+    if (res.ok) { closeAddRecipe(); await loadRecipes(document.getElementById('searchInput').value.trim()); }
+    else alert('Något gick fel — försök igen');
+  }
+
+  // ── Modal ─────────────────────────────────────────────
+  const newIngredients = [];
+
+  function openAddRecipe() {
+    document.getElementById('addRecipeModal').style.display = 'flex';
+    newIngredients.length = 0;
+    renderNewIngredients();
+    switchTab('manual');
+  }
+
+  function closeAddRecipe() {
+    document.getElementById('addRecipeModal').style.display = 'none';
+    ['newName','newDesc','ingName','ingAmount','importName','importDesc','importText'].forEach(id => {
+      const el = document.getElementById(id); if (el) el.value = '';
+    });
+    document.getElementById('newServings').value = '4';
+    document.getElementById('importServings').value = '4';
+    document.getElementById('parsePreview').style.display = 'none';
+    parsedIngredients = [];
+    newIngredients.length = 0;
+    renderNewIngredients();
+    switchTab('manual');
+  }
+
+  function addIngredientRow() {
+    const name = document.getElementById('ingName').value.trim();
+    const amount = parseFloat(document.getElementById('ingAmount').value);
+    const unit = document.getElementById('ingUnit').value;
+    if (!name || !amount) return;
+    newIngredients.push({ name, amount, unit });
+    document.getElementById('ingName').value = '';
+    document.getElementById('ingAmount').value = '';
+    document.getElementById('ingName').focus();
+    renderNewIngredients();
+  }
+
+  function renderNewIngredients() {
+    document.getElementById('newIngredients').innerHTML = newIngredients.map((ing, i) => `
+      <div style="display:flex;align-items:center;gap:8px;background:#f9f8f5;border-radius:8px;padding:7px 10px;font-size:13px;">
+        <span style="flex:1;font-weight:500;">${ing.name}</span>
+        <span style="color:#888;">${ing.amount} ${ing.unit}</span>
+        <button onclick="removeIng(${i})" style="background:none;border:none;cursor:pointer;color:#ccc;font-size:16px;">×</button>
+      </div>`).join('');
+  }
+
+  function removeIng(i) {
+    newIngredients.splice(i, 1);
+    renderNewIngredients();
+  }
+
+  // ── View/Edit existing recipe ─────────────────────────
+  let editingId = null;
+  const editIngredients = [];
+
+  function openViewRecipe(id) {
+    const recipe = state.recipes.find(r => r.id === id);
+    if (!recipe) return;
+    editingId = id;
+    document.getElementById('editName').value = recipe.name;
+    document.getElementById('editServings').value = recipe.servings;
+    document.getElementById('editDesc').value = recipe.description || '';
+    editIngredients.length = 0;
+    recipe.ingredients.forEach(ing => editIngredients.push({ name: ing.name, amount: ing.amount, unit: ing.unit }));
+    renderEditIngredients();
+    document.getElementById('viewRecipeModal').style.display = 'flex';
+  }
+
+  function closeViewRecipe() {
+    document.getElementById('viewRecipeModal').style.display = 'none';
+    editingId = null;
+    editIngredients.length = 0;
+    document.getElementById('editIngName').value = '';
+    document.getElementById('editIngAmount').value = '';
+  }
+
+  function addEditIngredientRow() {
+    const name = document.getElementById('editIngName').value.trim();
+    const amount = parseFloat(document.getElementById('editIngAmount').value);
+    const unit = document.getElementById('editIngUnit').value;
+    if (!name || !amount) return;
+    editIngredients.push({ name, amount, unit });
+    document.getElementById('editIngName').value = '';
+    document.getElementById('editIngAmount').value = '';
+    document.getElementById('editIngName').focus();
+    renderEditIngredients();
+  }
+
+  function removeEditIng(i) {
+    editIngredients.splice(i, 1);
+    renderEditIngredients();
+  }
+
+  function renderEditIngredients() {
+    document.getElementById('editIngredients').innerHTML = editIngredients.map((ing, i) => `
+      <div style="display:flex;align-items:center;gap:8px;background:#f9f8f5;border-radius:8px;padding:7px 10px;font-size:13px;">
+        <span style="flex:1;font-weight:500;">${ing.name}</span>
+        <span style="color:#888;">${ing.amount} ${ing.unit}</span>
+        <button onclick="removeEditIng(${i})" style="background:none;border:none;cursor:pointer;color:#ccc;font-size:16px;">×</button>
+      </div>`).join('');
+  }
+
+  async function saveEditRecipe() {
+    const name = document.getElementById('editName').value.trim();
+    if (!name) { alert('Ange ett namn'); return; }
+    if (!editIngredients.length) { alert('Lägg till minst en ingrediens'); return; }
+    const res = await fetch(`/api/recipes/${editingId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        servings: parseInt(document.getElementById('editServings').value) || 4,
+        description: document.getElementById('editDesc').value.trim(),
+        ingredients: editIngredients
+      })
+    });
+    if (res.ok) { closeViewRecipe(); await loadRecipes(document.getElementById('searchInput').value.trim()); }
+    else alert('Något gick fel — försök igen');
+  }
+
+  async function deleteRecipe() {
+    if (!editingId) return;
+    if (!confirm('Ta bort receptet? Detta går inte att ångra.')) return;
+    const res = await fetch(`/api/recipes/${editingId}`, { method: 'DELETE' });
+    if (res.ok) {
+      state.plan = state.plan.filter(p => p.id !== editingId);
+      renderPlan();
+      closeViewRecipe();
+      await loadRecipes(document.getElementById('searchInput').value.trim());
+    } else alert('Något gick fel — försök igen');
+  }
+
+  async function saveRecipe() {
+    const name = document.getElementById('newName').value.trim();
+    if (!name) { alert('Ange ett namn'); return; }
+    if (!newIngredients.length) { alert('Lägg till minst en ingrediens'); return; }
+    const res = await fetch('/api/recipes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        servings: parseInt(document.getElementById('newServings').value) || 4,
+        description: document.getElementById('newDesc').value.trim(),
+        ingredients: newIngredients
+      })
+    });
+    if (res.ok) { closeAddRecipe(); await loadRecipes(document.getElementById('searchInput').value.trim()); }
+    else alert('Något gick fel — försök igen');
+  }
+
+  // ── History ────────────────────────────────────────────
+  async function openHistory() {
+    document.getElementById('historyModal').style.display = 'flex';
+    document.getElementById('historyTitle').textContent = 'Inhandlingshistorik';
+    document.getElementById('historyBody').innerHTML = '<div class="spin" style="margin:20px auto;display:block;"></div>';
+    const res = await fetch('/api/shopping-history');
+    const rows = await res.json();
+    renderHistoryList(rows);
+  }
+
+  function closeHistory() {
+    document.getElementById('historyModal').style.display = 'none';
+  }
+
+  function renderHistoryList(rows) {
+    document.getElementById('historyTitle').textContent = 'Inhandlingshistorik';
+    const body = document.getElementById('historyBody');
+    if (!rows.length) {
+      body.innerHTML = '<p style="font-size:13px;color:#bbb;text-align:center;padding:16px 0;">Inga sparade inhandlingar än.</p>';
+      return;
+    }
+    body.innerHTML = rows.map(r => `
+      <div class="plan-item" style="cursor:pointer;" onclick="viewHistoryDetail(${r.id})">
+        <div>
+          <div style="font-weight:500;">${r.label || r.recipe_names || 'Inhandling'}</div>
+          <div style="font-size:12px;color:#999;margin-top:2px;">${r.recipe_names ? r.recipe_names + ' · ' : ''}${new Date(r.created_at).toLocaleDateString('sv-SE')} · ${r.persons} port.</div>
+        </div>
+        <button onclick="event.stopPropagation();deleteHistoryItem(${r.id})" style="background:none;border:none;cursor:pointer;color:#ccc;font-size:18px;line-height:1;padding:0;">×</button>
+      </div>`).join('');
+  }
+
+  let currentHistoryId = null;
+  let currentHistoryData = null;
+  let historyChecked = new Set();
+
+  async function viewHistoryDetail(id) {
+    document.getElementById('historyBody').innerHTML = '<div class="spin" style="margin:20px auto;display:block;"></div>';
+    const res = await fetch(`/api/shopping-history/${id}`);
+    const h = await res.json();
+    currentHistoryId = id;
+    currentHistoryData = h;
+    historyChecked = new Set(h.checked || []);
+    const titleText = h.label || new Date(h.created_at).toLocaleDateString('sv-SE');
+    document.getElementById('historyTitle').innerHTML = `<button onclick="openHistory()" style="background:none;border:none;cursor:pointer;color:#999;font-size:16px;margin-right:8px;">←</button>${titleText}`;
+    renderHistoryDetailBody();
+  }
+
+  function historyItemHtml(key, item) {
+    const checked = historyChecked.has(key);
+    return `<div class="shop-item">
+      <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleHistoryChecked('${key}')" style="width:15px;height:15px;flex-shrink:0;cursor:pointer;"/>
+      <div style="flex:1;${checked ? 'text-decoration:line-through;color:#bbb;' : ''}">${item.name}</div>
+      <div style="text-align:right;font-size:13px;color:${checked ? '#ccc' : '#555'};">${item.amount != null ? formatAmount(item.amount, item.unit) : ''}</div>
+    </div>`;
+  }
+
+  function renderHistoryDetailBody() {
+    const h = currentHistoryData;
+    const otherAll = [...(h.other || []), ...(h.extraItems || []).map(name => ({ name, amount: null, unit: '' }))];
+    const totalCount = (h.meals || []).reduce((n, m) => n + m.items.length, 0) + otherAll.length;
+    const checkedCount = historyChecked.size;
+
+    let html = totalCount
+      ? `<p style="font-size:12px;color:#999;margin-bottom:14px;">${checkedCount} av ${totalCount} avbockat</p>`
+      : '';
+    html += (h.meals || []).map((m, mi) => `
+      <div style="margin-bottom:14px;">
+        <p style="font-size:12px;font-weight:600;color:#555;margin-bottom:6px;">${m.recipeName}</p>
+        ${m.items.map((item, ii) => historyItemHtml(`m${mi}-i${ii}`, item)).join('')}
+      </div>`).join('');
+    if (otherAll.length) {
+      html += `<div>
+        <p style="font-size:12px;font-weight:600;color:#555;margin-bottom:6px;">Övrigt</p>
+        ${otherAll.map((item, oi) => historyItemHtml(`o${oi}`, item)).join('')}
+      </div>`;
+    }
+    document.getElementById('historyBody').innerHTML = html || '<p style="font-size:13px;color:#bbb;">Inga varor</p>';
+  }
+
+  function toggleHistoryChecked(key) {
+    if (historyChecked.has(key)) historyChecked.delete(key);
+    else historyChecked.add(key);
+    renderHistoryDetailBody();
+    fetch(`/api/shopping-history/${currentHistoryId}/checked`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ checked: [...historyChecked] })
+    });
+  }
+
+  async function deleteHistoryItem(id) {
+    if (!confirm('Ta bort denna inhandling från historiken?')) return;
+    await fetch(`/api/shopping-history/${id}`, { method: 'DELETE' });
+    openHistory();
+  }
+
+  boot();
+</script>
+</body>
+</html>

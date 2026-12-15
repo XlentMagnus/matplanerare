@@ -1,0 +1,5 @@
+.env
+db/*.sqlite
+.claude
+.DS_Store
+{public
