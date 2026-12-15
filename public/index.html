@@ -327,8 +327,8 @@
           password: document.getElementById('loginPass').value
         })
       });
-      const data = await res.json();
-      if (!res.ok) { err.textContent = data.error || 'Inloggningen misslyckades'; err.style.display = 'block'; return; }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { err.textContent = data.error || `Inloggningen misslyckades (${res.status})`; err.style.display = 'block'; return; }
       document.getElementById('loginScreen').classList.remove('show');
       document.getElementById('loginPass').value = '';
       document.getElementById('logoutBtn').title = `Inloggad som ${data.username}`;
